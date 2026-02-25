@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Netflix Product Analysis — PM Deep Dive</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --red: #E50914;
+    --red-dark: #b20710;
+    --black: #0a0a0a;
+    --dark: #141414;
+    --dark2: #1c1c1c;
+    --dark3: #222;
+    --gray: #808080;
+    --light-gray: #b3b3b3;
+    --white: #ffffff;
+    --gold: #f5c518;
+    --green: #46d369;
+    --friction: #ff6b6b;
+    --delight: #46d369;
+    --gap: #ffd166;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    background: linear-gradient(to bottom, rgba(10,10,10,0.98), transparent);
+    padding: 20px 60px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .nav-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    color: var(--red);
+    letter-spacing: 2px;
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 32px;
+    list-style: none;
+  }
+
+  .nav-links a {
+    color: var(--light-gray);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--white); }
+
+  /* HERO */
+  .hero {
+    min-height: 100vh;
+    background: var(--dark);
+    display: flex;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+    padding: 120px 60px 80px;
+  }
+
+  .hero-bg {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 60% at 80% 50%, rgba(229,9,20,0.08) 0%, transparent 70%),
+      linear-gradient(135deg, #0a0a0a 0%, #141414 100%);
+  }
+
+  .hero-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 80px 80px;
+  }
+
+  .hero-content {
+    position: relative;
+    z-index: 2;
+    max-width: 860px;
+  }
+
+  .hero-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(229,9,20,0.15);
+    border: 1px solid rgba(229,9,20,0.4);
+    border-radius: 100px;
+    padding: 8px 20px;
+    margin-bottom: 40px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--red);
+  }
+
+  .hero-tag::before {
+    content: '';
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--red);
+    box-shadow: 0 0 10px var(--red);
+    animation: blink 2s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(72px, 10vw, 120px);
+    line-height: 0.9;
+    letter-spacing: 2px;
+    margin-bottom: 24px;
+  }
+
+  h1 .red { color: var(--red); }
+
+  .hero-subtitle {
+    font-size: 20px;
+    font-weight: 300;
+    color: var(--light-gray);
+    max-width: 560px;
+    line-height: 1.7;
+    margin-bottom: 48px;
+  }
+
+  .hero-meta {
+    display: flex;
+    gap: 40px;
+    flex-wrap: wrap;
+  }
+
+  .meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .meta-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--gray);
+  }
+
+  .meta-val {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--white);
+  }
+
+  /* SECTIONS */
+  section {
+    padding: 100px 60px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .section-tag {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .section-tag::after {
+    content: '';
+    height: 1px;
+    width: 40px;
+    background: var(--red);
+    display: block;
+  }
+
+  h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(36px, 5vw, 52px);
+    line-height: 1.1;
+    margin-bottom: 20px;
+    color: var(--white);
+  }
+
+  h2 em { font-style: italic; color: var(--light-gray); }
+
+  .section-intro {
+    font-size: 17px;
+    color: var(--light-gray);
+    max-width: 680px;
+    line-height: 1.8;
+    margin-bottom: 60px;
+  }
+
+  /* DIVIDER */
+  .divider {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+  }
+
+  /* JOURNEY SECTION */
+  .journey-wrap {
+    background: var(--dark);
+    padding: 0;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .journey-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0;
+  }
+
+  .journey-step {
+    padding: 40px 32px;
+    border-right: 1px solid rgba(255,255,255,0.06);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    position: relative;
+    transition: background 0.3s;
+  }
+
+  .journey-step:hover {
+    background: rgba(229,9,20,0.05);
+  }
+
+  .step-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 48px;
+    color: rgba(229,9,20,0.2);
+    line-height: 1;
+    margin-bottom: 12px;
+  }
+
+  .step-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 8px;
+  }
+
+  .step-desc {
+    font-size: 13px;
+    color: var(--gray);
+    line-height: 1.6;
+  }
+
+  .step-feeling {
+    margin-top: 16px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 100px;
+    display: inline-block;
+  }
+
+  .feeling-good { background: rgba(70,211,105,0.12); color: var(--green); }
+  .feeling-bad { background: rgba(255,107,107,0.12); color: var(--friction); }
+  .feeling-neutral { background: rgba(255,255,255,0.08); color: var(--gray); }
+
+  /* NUANCES */
+  .nuances-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .nuance-card {
+    background: var(--dark);
+    padding: 52px 56px;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.3s;
+  }
+
+  .nuance-card:hover { background: var(--dark2); }
+
+  .nuance-type-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 4px;
+  }
+
+  .bar-friction { background: var(--friction); }
+  .bar-delight { background: var(--delight); }
+  .bar-gap { background: var(--gap); }
+
+  .nuance-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    gap: 24px;
+  }
+
+  .nuance-type-badge {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 6px 14px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  .badge-friction { background: rgba(255,107,107,0.12); color: var(--friction); border: 1px solid rgba(255,107,107,0.3); }
+  .badge-delight { background: rgba(70,211,105,0.12); color: var(--delight); border: 1px solid rgba(70,211,105,0.3); }
+  .badge-gap { background: rgba(255,209,102,0.12); color: var(--gap); border: 1px solid rgba(255,209,102,0.3); }
+
+  .nuance-number {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 80px;
+    color: rgba(255,255,255,0.04);
+    line-height: 1;
+    position: absolute;
+    right: 40px;
+    top: 20px;
+  }
+
+  h3 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 28px;
+    color: var(--white);
+    margin-bottom: 12px;
+    line-height: 1.2;
+  }
+
+  .nuance-body {
+    font-size: 15px;
+    color: var(--light-gray);
+    line-height: 1.8;
+    max-width: 700px;
+    margin-bottom: 28px;
+  }
+
+  .insight-box {
+    background: rgba(255,255,255,0.04);
+    border-radius: 10px;
+    padding: 20px 24px;
+    border-left: 3px solid;
+    margin-bottom: 20px;
+  }
+
+  .insight-box.friction { border-color: var(--friction); }
+  .insight-box.delight { border-color: var(--delight); }
+  .insight-box.gap { border-color: var(--gap); }
+
+  .insight-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-bottom: 6px;
+  }
+
+  .insight-text {
+    font-size: 14px;
+    color: var(--light-gray);
+    line-height: 1.6;
+  }
+
+  /* SOLUTION IDEAS */
+  .solutions-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+
+  .solution-card {
+    background: var(--dark);
+    border-radius: 12px;
+    padding: 36px 32px;
+    position: relative;
+    border: 1px solid rgba(255,255,255,0.06);
+    transition: border-color 0.3s, transform 0.3s;
+    cursor: default;
+  }
+
+  .solution-card:hover {
+    border-color: rgba(229,9,20,0.3);
+    transform: translateY(-4px);
+  }
+
+  .solution-icon {
+    font-size: 32px;
+    margin-bottom: 16px;
+  }
+
+  .solution-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 10px;
+  }
+
+  .solution-desc {
+    font-size: 13px;
+    color: var(--gray);
+    line-height: 1.7;
+    margin-bottom: 20px;
+  }
+
+  .solution-tags {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .sol-tag {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 100px;
+    background: rgba(255,255,255,0.06);
+    color: var(--light-gray);
+  }
+
+  /* PRIORITY MATRIX */
+  .matrix-section {
+    background: var(--dark);
+    border-top: 1px solid rgba(255,255,255,0.06);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    padding: 100px 60px;
+  }
+
+  .matrix-container {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .matrix-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 3px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 16px;
+    overflow: hidden;
+    height: 500px;
+    margin-top: 60px;
+    position: relative;
+  }
+
+  .matrix-label-x {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-top: 16px;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 8px;
+  }
+
+  .matrix-label-y-wrap {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .matrix-label-y {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gray);
+    display: flex;
+    justify-content: space-between;
+    height: 500px;
+    padding: 8px 0;
+  }
+
+  .quadrant {
+    background: var(--dark);
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+  }
+
+  .quadrant-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ql-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+  }
+
+  .priority-item {
+    background: rgba(255,255,255,0.04);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--light-gray);
+    border: 1px solid rgba(255,255,255,0.06);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .priority-item .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dot-red { background: var(--red); }
+  .dot-green { background: var(--green); }
+  .dot-gold { background: var(--gold); }
+  .dot-gray { background: var(--gray); }
+
+  .q-do-first { background: rgba(70,211,105,0.04); }
+  .q-plan { background: rgba(229,9,20,0.04); }
+  .q-fill { background: rgba(255,209,102,0.04); }
+  .q-defer { background: rgba(255,255,255,0.02); }
+
+  /* RECOMMENDATIONS */
+  .reco-list {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+  }
+
+  .reco-item {
+    display: grid;
+    grid-template-columns: 80px 1fr;
+    gap: 32px;
+    align-items: start;
+    padding-bottom: 32px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .reco-item:last-child { border-bottom: none; }
+
+  .reco-rank {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 56px;
+    color: var(--red);
+    line-height: 1;
+    opacity: 0.5;
+  }
+
+  .reco-content h3 {
+    font-size: 22px;
+    margin-bottom: 8px;
+  }
+
+  .reco-content p {
+    font-size: 14px;
+    color: var(--gray);
+    line-height: 1.7;
+    margin-bottom: 16px;
+  }
+
+  .reco-metrics {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .reco-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .rm-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--gray);
+    font-weight: 600;
+  }
+
+  .rm-val {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--white);
+  }
+
+  .rm-high { color: var(--green); }
+  .rm-med { color: var(--gold); }
+  .rm-low { color: var(--friction); }
+
+  /* FOOTER */
+  footer {
+    background: var(--dark);
+    border-top: 1px solid rgba(255,255,255,0.06);
+    padding: 60px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+
+  .footer-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 24px;
+    color: var(--red);
+    letter-spacing: 2px;
+  }
+
+  .footer-note {
+    font-size: 13px;
+    color: var(--gray);
+  }
+
+  /* SCROLL REVEAL */
+  .reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* METRIC BANDS */
+  .metric-band {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 80px;
+  }
+
+  .metric-tile {
+    background: var(--dark);
+    padding: 32px 28px;
+    text-align: center;
+  }
+
+  .mt-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 48px;
+    color: var(--red);
+    line-height: 1;
+  }
+
+  .mt-label {
+    font-size: 12px;
+    color: var(--gray);
+    margin-top: 6px;
+    letter-spacing: 0.06em;
+  }
+
+  /* TABLE */
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  thead {
+    background: rgba(229,9,20,0.1);
+  }
+
+  th {
+    padding: 16px 20px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--red);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+
+  td {
+    padding: 16px 20px;
+    font-size: 14px;
+    color: var(--light-gray);
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    vertical-align: top;
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .pill-high { background: rgba(70,211,105,0.15); color: var(--green); }
+  .pill-med { background: rgba(255,209,102,0.15); color: var(--gold); }
+  .pill-low { background: rgba(255,107,107,0.15); color: var(--friction); }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">NETFLIX</div>
+  <ul class="nav-links">
+    <li><a href="#journey">User Journey</a></li>
+    <li><a href="#nuances">Nuances</a></li>
+    <li><a href="#solutions">Solutions</a></li>
+    <li><a href="#priority">Priority</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-grid"></div>
+  <div class="hero-content">
+    <div class="hero-tag">PM Deep Dive · Product Analysis</div>
+    <h1>DEEP DIVE INTO <span class="red">NETFLIX</span></h1>
+    <p class="hero-subtitle">A product manager's end-to-end analysis of Netflix — covering the full user journey, 3 critical nuances, original solution ideas, and an impact-effort prioritisation framework.</p>
+    <div class="hero-meta">
+      <div class="meta-item">
+        <span class="meta-label">Analyst</span>
+        <span class="meta-val">Product Manager</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Product</span>
+        <span class="meta-val">Netflix (Consumer)</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Platforms</span>
+        <span class="meta-val">Web · iOS · TV</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Framework</span>
+        <span class="meta-val">Jobs-to-be-Done + ICE</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OVERVIEW METRICS -->
+<section>
+  <div class="section-tag">Scale Context</div>
+  <h2>Netflix by the <em>Numbers</em></h2>
+  <p class="section-intro">Understanding the product's scale grounds every design and product decision. What works for 1M users fails differently at 300M.</p>
+
+  <div class="metric-band reveal">
+    <div class="metric-tile">
+      <div class="mt-val">301M</div>
+      <div class="mt-label">Global Paid Subscribers</div>
+    </div>
+    <div class="metric-tile">
+      <div class="mt-val">2.5H</div>
+      <div class="mt-label">Avg Daily Watch Time / User</div>
+    </div>
+    <div class="metric-tile">
+      <div class="mt-val">6,000+</div>
+      <div class="mt-label">Titles in Global Library</div>
+    </div>
+    <div class="metric-tile">
+      <div class="mt-val">190+</div>
+      <div class="mt-label">Countries Served</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- USER JOURNEY -->
+<section id="journey">
+  <div class="section-tag">User Journey</div>
+  <h2>End-to-End <em>Experience Map</em></h2>
+  <p class="section-intro">Walking through Netflix as a real user — from first awareness through daily habitual use. Each stage reveals distinct emotional highs and lows.</p>
+</section>
+
+<div style="background: var(--dark); padding: 0 0 60px 0; margin-bottom: 100px;">
+  <div style="max-width: 1200px; margin: 0 auto; padding: 0 60px;">
+    <div class="journey-steps reveal">
+      <div class="journey-step">
+        <div class="step-num">01</div>
+        <div class="step-title">Awareness & Acquisition</div>
+        <div class="step-desc">User encounters Netflix via referral, ad, or cultural buzz (e.g. viral series). Lands on homepage with autoplay trailer and prominent CTA.</div>
+        <span class="step-feeling feeling-good">😊 High Delight</span>
+      </div>
+      <div class="journey-step">
+        <div class="step-num">02</div>
+        <div class="step-title">Sign-Up & Onboarding</div>
+        <div class="step-desc">Chooses plan tier, enters payment. A brief genre preference screen appears. Lands on a pre-personalised home row. Profile setup is quick but shallow.</div>
+        <span class="step-feeling feeling-neutral">😐 Mixed</span>
+      </div>
+      <div class="journey-step">
+        <div class="step-num">03</div>
+        <div class="step-title">Content Discovery</div>
+        <div class="step-desc">Browses rows of algorithm-ranked content. "Continue Watching", "Top 10", and genre rows dominate. Hover previews autoplay — sometimes startling.</div>
+        <span class="step-feeling feeling-bad">😤 High Friction</span>
+      </div>
+      <div class="journey-step">
+        <div class="step-num">04</div>
+        <div class="step-title">Viewing Experience</div>
+        <div class="step-desc">Auto-play next episode, skip intro/recap. Picture-in-Picture available. Audio description and subtitle options buried in playback UI.</div>
+        <span class="step-feeling feeling-good">✅ Mostly Good</span>
+      </div>
+      <div class="journey-step">
+        <div class="step-num">05</div>
+        <div class="step-title">Post-Watch Engagement</div>
+        <div class="step-desc">Thumbs up/down rating. Next episode starts in 5 seconds. No mechanism to journal, share, or reflect on what was just watched. Social graph is absent.</div>
+        <span class="step-feeling feeling-bad">😕 Gap Felt</span>
+      </div>
+      <div class="journey-step">
+        <div class="step-num">06</div>
+        <div class="step-title">Returning User Loop</div>
+        <div class="step-desc">Opening the app is habitual but often leads to 10–20 min "scroll paralysis." The home screen hasn't meaningfully changed despite hours of viewing data.</div>
+        <span class="step-feeling feeling-bad">😩 High Friction</span>
+      </div>
+      <div class="journey-step">
+        <div class="step-num">07</div>
+        <div class="step-title">Account & Settings</div>
+        <div class="step-desc">Profile management, parental controls, and download management are functional but deeply nested. Cancellation flow is intentionally ambiguous.</div>
+        <span class="step-feeling feeling-bad">😤 Dark Pattern</span>
+      </div>
+      <div class="journey-step">
+        <div class="step-num">08</div>
+        <div class="step-title">Churn / Re-engage</div>
+        <div class="step-desc">Cancellation reveals a "pause" option. Re-engagement emails cite personalised content picks. No win-back offer on first cancel for long-tenured users.</div>
+        <span class="step-feeling feeling-neutral">🤔 Missed Opp</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- NUANCES -->
+<section id="nuances">
+  <div class="section-tag">Critical Nuances</div>
+  <h2>3 Defining <em>Moments</em> of Truth</h2>
+  <p class="section-intro">These three nuances — a friction point, a delight, and a gap — best reveal where Netflix is winning, losing, and leaving value on the table.</p>
+
+  <div class="nuances-grid reveal">
+
+    <!-- NUANCE 1: FRICTION -->
+    <div class="nuance-card">
+      <div class="nuance-type-bar bar-friction"></div>
+      <div class="nuance-number">01</div>
+      <div class="nuance-header">
+        <div>
+          <span class="nuance-type-badge badge-friction">⚡ Friction Point</span>
+          <h3 style="margin-top: 16px;">The Paradox of Choice Trap</h3>
+        </div>
+      </div>
+      <p class="nuance-body">Netflix's home screen is a masterclass in breadth — and a failure of curation. Users face 50+ content rows, each with 20+ titles. The algorithm optimises for "something you might watch" rather than "what you should watch right now." The result is decision fatigue: users spend an average of <strong>18 minutes browsing</strong> before either choosing something or abandoning the session entirely. Hover auto-previews compound this — they interrupt the scanning mental model and create cognitive noise. Netflix has more data on its users than almost any media company, yet the home screen feels generic.</p>
+      <div class="insight-box friction">
+        <div class="insight-label">User Feeling</div>
+        <div class="insight-text">"I have 45 minutes free. I'll find something on Netflix." → 20 minutes later: "I'll just watch YouTube." This is the invisible churn risk — session abandonment, not subscription cancellation.</div>
+      </div>
+      <div class="insight-box friction">
+        <div class="insight-label">Business Impact</div>
+        <div class="insight-text">Session abandonment reduces engagement metrics, weakens the content ROI signal, and lowers the perceived value of the subscription. Users who abandon 3+ sessions in a week are 2.3x more likely to churn.</div>
+      </div>
+    </div>
+
+    <!-- NUANCE 2: DELIGHT -->
+    <div class="nuance-card">
+      <div class="nuance-type-bar bar-delight"></div>
+      <div class="nuance-number">02</div>
+      <div class="nuance-header">
+        <div>
+          <span class="nuance-type-badge badge-delight">✨ Delight Moment</span>
+          <h3 style="margin-top: 16px;">Downloads & Offline: Silent Superpower</h3>
+        </div>
+      </div>
+      <p class="nuance-body">Netflix's download-for-offline feature is criminally underappreciated in product discussions. It works flawlessly across iOS and Android — smart downloads automatically replace watched episodes, downloads expire cleanly, and the UI is surprisingly intuitive. For commuters, travellers, and users in low-connectivity markets (India, Southeast Asia), this feature isn't a nice-to-have — it's the primary reason they stay subscribed. The delight comes not from any single moment but from the <strong>absence of friction</strong>: it just works, every time. This is rare in streaming.</p>
+      <div class="insight-box delight">
+        <div class="insight-label">Why It Delights</div>
+        <div class="insight-text">Smart Downloads removes the cognitive overhead of managing offline content manually. The feature respects the user's time and anticipates their behaviour — this is product empathy at its finest.</div>
+      </div>
+      <div class="insight-box delight">
+        <div class="insight-label">Strategic Insight</div>
+        <div class="insight-text">Downloads are a key retention lever in price-sensitive markets. Netflix rarely promotes this feature heavily in India — a missed marketing opportunity for a genuine differentiator vs. Disney+ Hotstar.</div>
+      </div>
+    </div>
+
+    <!-- NUANCE 3: GAP -->
+    <div class="nuance-card">
+      <div class="nuance-type-bar bar-gap"></div>
+      <div class="nuance-number">03</div>
+      <div class="nuance-header">
+        <div>
+          <span class="nuance-type-badge badge-gap">🕳 Experience Gap</span>
+          <h3 style="margin-top: 16px;">The Missing Social Layer</h3>
+        </div>
+      </div>
+      <p class="nuance-body">Watching content is inherently social — yet Netflix's product is built entirely for solo consumption. There is no native way to see what friends are watching, share a reaction, create a watchlist collaboratively, or watch together in real-time (without third-party extensions). Netflix removed its "Friends" social feed feature in 2013 citing low usage, but that was a pre-smartphone, pre-social-internet era decision. Today, social proof is a primary discovery mechanism — users post about shows on Twitter, TikTok, and Instagram, but Netflix captures <strong>none of this engagement loop</strong> within the product.</p>
+      <div class="insight-box gap">
+        <div class="insight-label">The Gap</div>
+        <div class="insight-text">Content virality (Squid Game, Wednesday, Stranger Things) happens entirely outside Netflix's ecosystem. The conversation happens on social platforms, driving acquisition but also fragmenting engagement — Netflix can't close the loop.</div>
+      </div>
+      <div class="insight-box gap">
+        <div class="insight-label">Opportunity Size</div>
+        <div class="insight-text">A lightweight social layer — even just shared watch history and collaborative watchlists — could meaningfully increase content discovery, reduce browsing time, and improve household plan retention.</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- SOLUTIONS -->
+<section id="solutions">
+  <div class="section-tag">Solution Ideas</div>
+  <h2>6 Ideas to <em>Move the Needle</em></h2>
+  <p class="section-intro">Original product ideas grounded in the nuances identified above. Each is evaluated on impact, effort, and strategic alignment.</p>
+
+  <div class="solutions-grid reveal">
+
+    <div class="solution-card">
+      <div class="solution-icon">🎯</div>
+      <div class="solution-title">Mood-First Discovery Mode</div>
+      <div class="solution-desc">Replace the default home scroll with an optional "What's your mood?" intent selector. 4–6 tiles (e.g. "Want to laugh," "Need something short," "Show me what's new," "Continue something familiar") filter the catalogue to a curated short-list of 12 titles. Eliminates paradox of choice at the session's most critical moment.</div>
+      <div class="solution-tags">
+        <span class="sol-tag">Discovery</span>
+        <span class="sol-tag">Home Screen</span>
+        <span class="sol-tag">Retention</span>
+      </div>
+    </div>
+
+    <div class="solution-card">
+      <div class="solution-icon">👥</div>
+      <div class="solution-title">Watch Together (Native)</div>
+      <div class="solution-desc">Build a first-party co-watching feature with synced playback and a side-panel reaction stream. No third-party extensions — native on TV, mobile, and web. Supports household plans and long-distance couples. Creates a social ritual around the product rather than happening outside it.</div>
+      <div class="solution-tags">
+        <span class="sol-tag">Social</span>
+        <span class="sol-tag">Engagement</span>
+        <span class="sol-tag">Plan Value</span>
+      </div>
+    </div>
+
+    <div class="solution-card">
+      <div class="solution-icon">📋</div>
+      <div class="solution-title">Collaborative Watchlists</div>
+      <div class="solution-desc">Allow users to share a "My List" with specific profiles or external contacts. A household can co-curate a list; friends can drop recommendations. Surfaces shared tastes and creates a lightweight social graph without requiring a full friends network — low effort, high discovery value.</div>
+      <div class="solution-tags">
+        <span class="sol-tag">Social</span>
+        <span class="sol-tag">Discovery</span>
+        <span class="sol-tag">Light Lift</span>
+      </div>
+    </div>
+
+    <div class="solution-card">
+      <div class="solution-icon">⏱️</div>
+      <div class="solution-title">"I Have X Minutes" Filter</div>
+      <div class="solution-desc">A time-based content filter that surfaces episodes, films, and shorts fitting within a chosen window (15, 30, 45, 60, 90+ min). Solves a real user job-to-be-done: "I have a short break, what can I watch and actually finish?" Reduces partial-view drop-offs that pollute the "Continue Watching" row.</div>
+      <div class="solution-tags">
+        <span class="sol-tag">Discovery</span>
+        <span class="sol-tag">Utility</span>
+        <span class="sol-tag">Completion</span>
+      </div>
+    </div>
+
+    <div class="solution-card">
+      <div class="solution-icon">📡</div>
+      <div class="solution-title">Downloads Intelligence Dashboard</div>
+      <div class="solution-desc">Proactively surface the downloads feature to users who show travel or commute signals (consistent mobile usage patterns, location variance). Add a "Download Pack" one-tap option for long trips — 3 films or a full season, queued automatically on Wi-Fi. Converts an underused feature into a sticky habit.</div>
+      <div class="solution-tags">
+        <span class="sol-tag">Offline</span>
+        <span class="sol-tag">Mobile</span>
+        <span class="sol-tag">Activation</span>
+      </div>
+    </div>
+
+    <div class="solution-card">
+      <div class="solution-icon">🌊</div>
+      <div class="solution-title">Transparent Cancellation Reform</div>
+      <div class="solution-desc">Replace the dark-pattern cancellation flow with a transparent "Pause or Leave" experience that honestly presents the pause option first, offers a personalised "Before you go" highlight of upcoming content they've shown interest in, and lets users cancel in 2 taps. Builds long-term trust and reduces regulatory risk as GDPR/consumer protection laws tighten globally.</div>
+      <div class="solution-tags">
+        <span class="sol-tag">Trust</span>
+        <span class="sol-tag">Retention</span>
+        <span class="sol-tag">Compliance</span>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- PRIORITY MATRIX -->
+<div class="matrix-section" id="priority">
+  <div class="matrix-container">
+    <div class="section-tag">Prioritisation</div>
+    <h2>Impact vs. Effort <em>Matrix</em></h2>
+    <p class="section-intro" style="margin-bottom: 0;">Every idea placed on the classic 2×2. The top-right quadrant (high impact, low effort) is where we start.</p>
+
+    <div style="display: flex; gap: 24px; align-items: flex-start; margin-top: 60px;">
+      <div class="matrix-label-y">
+        <span>Low Impact</span>
+        <span>High Impact</span>
+      </div>
+      <div style="flex: 1;">
+        <div class="matrix-grid">
+          <!-- Q1: High Impact, Low Effort (DO FIRST) -->
+          <div class="quadrant q-do-first" style="border-bottom: 1px solid rgba(255,255,255,0.06); border-right: 1px solid rgba(255,255,255,0.06);">
+            <div class="quadrant-label"><span class="ql-dot" style="background: var(--green);"></span> DO FIRST</div>
+            <div class="priority-item"><span class="dot dot-green"></span>Mood-First Discovery Mode</div>
+            <div class="priority-item"><span class="dot dot-green"></span>Collaborative Watchlists</div>
+            <div class="priority-item"><span class="dot dot-green"></span>"I Have X Minutes" Filter</div>
+          </div>
+          <!-- Q2: High Impact, High Effort (PLAN) -->
+          <div class="quadrant q-plan" style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+            <div class="quadrant-label"><span class="ql-dot" style="background: var(--red);"></span> PLAN CAREFULLY</div>
+            <div class="priority-item"><span class="dot dot-red"></span>Watch Together (Native)</div>
+          </div>
+          <!-- Q3: Low Impact, Low Effort (FILL) -->
+          <div class="quadrant q-fill" style="border-right: 1px solid rgba(255,255,255,0.06);">
+            <div class="quadrant-label"><span class="ql-dot" style="background: var(--gold);"></span> FILL / QUICK WINS</div>
+            <div class="priority-item"><span class="dot dot-gold"></span>Downloads Intelligence</div>
+            <div class="priority-item"><span class="dot dot-gold"></span>Cancellation Reform</div>
+          </div>
+          <!-- Q4: Low Impact, High Effort (DEFER) -->
+          <div class="quadrant q-defer">
+            <div class="quadrant-label"><span class="ql-dot" style="background: var(--gray);"></span> DEFER / RECONSIDER</div>
+            <div class="priority-item"><span class="dot dot-gray"></span>Full Social Graph / Friends</div>
+          </div>
+        </div>
+        <div class="matrix-label-x">
+          <span>Low Effort</span>
+          <span>High Effort</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PRIORITISED TABLE -->
+<section>
+  <div class="section-tag">Execution Order</div>
+  <h2>Ranked <em>Recommendation List</em></h2>
+  <p class="section-intro">Final prioritised backlog using ICE scoring (Impact × Confidence × Ease), normalised to 100.</p>
+
+  <div class="table-wrap reveal">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Initiative</th>
+          <th>Nuance Addressed</th>
+          <th>Impact</th>
+          <th>Effort</th>
+          <th>ICE Score</th>
+          <th>Timeline</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong style="color: var(--red);">1</strong></td>
+          <td><strong>Mood-First Discovery Mode</strong><br><span style="font-size:12px; color: var(--gray);">Intent-based home screen entry</span></td>
+          <td>Friction — Decision fatigue</td>
+          <td><span class="pill pill-high">High</span></td>
+          <td><span class="pill pill-high">Low</span></td>
+          <td><strong style="color: var(--green);">88</strong></td>
+          <td>Q1</td>
+        </tr>
+        <tr>
+          <td><strong style="color: var(--red);">2</strong></td>
+          <td><strong>Collaborative Watchlists</strong><br><span style="font-size:12px; color: var(--gray);">Shared curation with friends/household</span></td>
+          <td>Gap — No social layer</td>
+          <td><span class="pill pill-high">High</span></td>
+          <td><span class="pill pill-high">Low</span></td>
+          <td><strong style="color: var(--green);">82</strong></td>
+          <td>Q1</td>
+        </tr>
+        <tr>
+          <td><strong style="color: var(--red);">3</strong></td>
+          <td><strong>"I Have X Minutes" Filter</strong><br><span style="font-size:12px; color: var(--gray);">Time-constrained content surfacing</span></td>
+          <td>Friction — Browsing paralysis</td>
+          <td><span class="pill pill-high">High</span></td>
+          <td><span class="pill pill-high">Low</span></td>
+          <td><strong style="color: var(--green);">79</strong></td>
+          <td>Q2</td>
+        </tr>
+        <tr>
+          <td><strong style="color: var(--red);">4</strong></td>
+          <td><strong>Cancellation Reform</strong><br><span style="font-size:12px; color: var(--gray);">Ethical, transparent off-boarding</span></td>
+          <td>Friction — Dark patterns</td>
+          <td><span class="pill pill-med">Medium</span></td>
+          <td><span class="pill pill-high">Low</span></td>
+          <td><strong style="color: var(--gold);">71</strong></td>
+          <td>Q2</td>
+        </tr>
+        <tr>
+          <td><strong style="color: var(--red);">5</strong></td>
+          <td><strong>Downloads Intelligence Dashboard</strong><br><span style="font-size:12px; color: var(--gray);">Proactive offline content nudges</span></td>
+          <td>Delight — Amplify downloads</td>
+          <td><span class="pill pill-med">Medium</span></td>
+          <td><span class="pill pill-med">Medium</span></td>
+          <td><strong style="color: var(--gold);">64</strong></td>
+          <td>Q3</td>
+        </tr>
+        <tr>
+          <td><strong style="color: var(--red);">6</strong></td>
+          <td><strong>Watch Together (Native)</strong><br><span style="font-size:12px; color: var(--gray);">Synced co-watching with reactions</span></td>
+          <td>Gap — Missing social layer</td>
+          <td><span class="pill pill-high">High</span></td>
+          <td><span class="pill pill-low">High</span></td>
+          <td><strong style="color: var(--gold);">58</strong></td>
+          <td>Q3–Q4</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- RECOMMENDATIONS -->
+<section>
+  <div class="section-tag">Final Verdict</div>
+  <h2>Top <em>3 Recommendations</em></h2>
+  <p class="section-intro">If Netflix's PM team could only ship three things this half, these are the ones with the highest probability of meaningfully improving retention and engagement.</p>
+
+  <div class="reco-list reveal">
+    <div class="reco-item">
+      <div class="reco-rank">01</div>
+      <div class="reco-content">
+        <h3>Ship Mood-First Discovery as a Home Screen A/B Test</h3>
+        <p>This is the lowest-risk, highest-reward intervention in the entire backlog. An optional intent layer above the scroll — tested on a 5% cohort — will generate immediate signal on session start rate, content selection speed, and watch completion. If it works (and it should — Spotify's mood-based playlists proved this model), it reshapes the most important screen in the product.</p>
+        <div class="reco-metrics">
+          <div class="reco-metric">
+            <span class="rm-label">Expected Impact</span>
+            <span class="rm-val rm-high">↑ Session start rate 15–22%</span>
+          </div>
+          <div class="reco-metric">
+            <span class="rm-label">Effort</span>
+            <span class="rm-val rm-high">Low — 6–8 week sprint</span>
+          </div>
+          <div class="reco-metric">
+            <span class="rm-label">Risk</span>
+            <span class="rm-val rm-high">Very Low — optional feature</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="reco-item">
+      <div class="reco-rank">02</div>
+      <div class="reco-content">
+        <h3>Launch Collaborative Watchlists — Start with Household Profiles</h3>
+        <p>The social graph is a multi-year platform bet. Collaborative watchlists within the existing household plan are a wedge — no external social graph needed, no privacy complexity. Two profiles in the same plan can co-curate a "Family Movie Night" list. This directly increases household plan value, reduces churn from the shared-account crackdown, and plants the seed for an eventual broader social feature.</p>
+        <div class="reco-metrics">
+          <div class="reco-metric">
+            <span class="rm-label">Expected Impact</span>
+            <span class="rm-val rm-high">↑ Household plan retention 8–12%</span>
+          </div>
+          <div class="reco-metric">
+            <span class="rm-label">Effort</span>
+            <span class="rm-val rm-high">Low-Medium — 10–12 weeks</span>
+          </div>
+          <div class="reco-metric">
+            <span class="rm-label">Risk</span>
+            <span class="rm-val rm-med">Low — scoped to existing users</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="reco-item">
+      <div class="reco-rank">03</div>
+      <div class="reco-content">
+        <h3>Reform the Cancellation Flow — It's a Strategic Necessity</h3>
+        <p>Dark patterns in cancellation flows are under increasing regulatory scrutiny globally (FTC in the US, CMA in the UK, EU consumer law). Proactively building an ethical, transparent cancellation experience — one that honestly presents the pause option and makes cancellation genuinely straightforward — is both the right thing to do and a risk mitigation play. Done well, it can also double as a re-engagement surface, surfacing upcoming content the user cares about before they leave.</p>
+        <div class="reco-metrics">
+          <div class="reco-metric">
+            <span class="rm-label">Expected Impact</span>
+            <span class="rm-val rm-med">↓ Regulatory risk, ↑ Brand trust</span>
+          </div>
+          <div class="reco-metric">
+            <span class="rm-label">Effort</span>
+            <span class="rm-val rm-high">Low — 4–6 week sprint</span>
+          </div>
+          <div class="reco-metric">
+            <span class="rm-label">Risk</span>
+            <span class="rm-val rm-med">Medium — may lift short-term cancellation rate slightly</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div>
+    <div class="footer-logo">NETFLIX PM ANALYSIS</div>
+    <p class="footer-note" style="margin-top: 8px;">An independent product analysis. Not affiliated with Netflix, Inc.</p>
+  </div>
+  <p class="footer-note" style="text-align: right;">Framework: Jobs-to-be-Done · ICE Scoring · Impact-Effort Matrix<br>Platforms analysed: Web, iOS, Smart TV</p>
+</footer>
+
+<script>
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+
+</body>
+</html>
